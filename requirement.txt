@@ -1,0 +1,13 @@
+pdfplumber
+PyMuPDF==1.23.21
+pytesseract
+Pillow
+langchain
+langchain-community
+sentence-transformers
+torch
+openai
+qdrant-client
+python-docx
+python-dotenv
+azure-storage-blob

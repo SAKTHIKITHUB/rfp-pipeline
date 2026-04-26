@@ -1,0 +1,20 @@
+What is your detailed plan for integrating the 108 Emergency Medical Ambulance Service, 102 Referral Transport System, Boat Ambulance, and 104 Health Helpline into a single centralized call centre?
+How will you ensure the average emergency response time of 25 minutes is maintained across all 30 districts of Odisha?
+Describe your transition plan for taking over operations from the outgoing service provider within the 6-month timeline without disrupting ongoing ambulance and helpline services.
+What is your proposed staffing model for the centralized call centre, including the ratio of doctors, paramedics, and counsellors for the 104 Health Helpline?
+How will you deploy, operate, and manage the 512 ALS and BLS ambulances and 500 Referral Transport vehicles across Odisha's diverse terrain?
+Explain your approach to establishing and operating the GPS-based Automatic Vehicle Location Tracking System with biometric attendance for all ambulances.
+What is your strategy for recruiting, training, and certifying Emergency Medical Technicians (EMTs) in Advance Life Support (ALS) and Advance Cardiac Life Support (ACLS)?
+How will you handle the 104 Health Helpline's grievance redressal process, from call intake to resolution tracking and escalation to district and state authorities?
+Describe your computer telephony integration and GIS-based GPRS ambulance monitoring system for efficient dispatch and real-time tracking.
+What measures will you implement to ensure 24x7 uninterrupted call centre operations, including handling peak call volumes of over 10,000 daily calls?
+How will you manage the deployment of 6 Boat Ambulances in the 4 riverine districts, including FRP floated jetties and crew qualifications?
+What is your procurement plan for replacing ambulances that have exceeded 2,50,000 KMs or are older than 5 years, and how will you manage the CAPEX reimbursement process?
+Describe your Standard Operating Procedures (SOPs) for emergency call handling, ambulance dispatch, patient handover at health facilities, and call centre shift management.
+How will you ensure compliance with all statutory requirements including labour laws, insurance, vehicle registration, EPF, ESI, and fitness certifications?
+What monitoring and evaluation framework will you implement to track key performance indicators such as response time, call handling efficiency, ambulance utilization, and patient outcomes?
+How will your medical triage software and health advisory protocols support the 104 Health Helpline in providing accurate health information, counselling, and emergency medical advice?
+Describe your approach to training call centre staff in Odia, Hindi, and English to serve the diverse population of Odisha.
+What reporting mechanisms will you provide to the Mission Director, NHM, and district-level authorities for real-time and periodic performance monitoring?
+How will you leverage RCH (Reproductive and Child Health) data, such as Expected Date of Delivery, to proactively improve referral transport service effectiveness for pregnant women and neonates?
+What contingency and disaster management plans will you have in place for natural calamities such as cyclones and floods, which are common in Odisha?

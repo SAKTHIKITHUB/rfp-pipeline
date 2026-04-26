@@ -1,0 +1,14 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+parsed/local_chunks.json
+output.txt
+output.docx
+all_parsed_output.txt

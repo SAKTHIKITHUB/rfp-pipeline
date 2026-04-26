@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RFP Intelligence Pipeline</title>
+    <!-- Modern Font: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="background-glob glob-1"></div>
+    <div class="background-glob glob-2"></div>
+
+    <div class="app-container">
+        <!-- Sidebar for Upload -->
+        <aside class="sidebar glass-panel">
+            <div class="brand">
+                <i class="fa-solid fa-file-shield"></i>
+                <h1>RFP Intelligence</h1>
+            </div>
+
+            <!-- Email Integration Status -->
+            <div class="email-status-section">
+                <h3>Email Ingestion</h3>
+                <div class="email-status-card">
+                    <div class="email-status-row">
+                        <span class="email-dot" id="emailDot"></span>
+                        <span id="emailStatusText">Connecting...</span>
+                    </div>
+                    <div class="email-status-detail" id="emailLastCheck">Last check: --</div>
+                    <button class="btn btn-sm btn-outline" id="checkEmailBtn">
+                        <i class="fa-solid fa-rotate"></i> Check Now
+                    </button>
+                </div>
+            </div>
+
+            <div class="notification-section">
+                <h3>Latest Notifications</h3>
+                <div id="notificationArea" class="notification-banner hidden">
+                    <i class="fa-solid fa-bell"></i>
+                    <div class="notif-content">
+                        <strong>New RFP Received!</strong>
+                        <p id="notifFileName">document.pdf</p>
+                        <p id="notifSource" class="notif-source"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="upload-section">
+                <h3>Upload Document</h3>
+                <div class="upload-box" id="uploadBox">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <p>Drag & Drop your RFP PDF here</p>
+                    <span>or</span>
+                    <button class="btn btn-glow" id="browseBtn">Browse Files</button>
+                    <input type="file" id="fileInput" accept=".pdf" hidden>
+                </div>
+                <div id="uploadStatus" class="status-msg hidden"></div>
+            </div>
+
+            <div class="doc-list-section">
+                <h3>Parsed Docs</h3>
+                <ul id="docList" class="doc-list">
+                    <!-- Populated via JS -->
+                </ul>
+            </div>
+            <div class="action-section">
+                <button class="btn btn-outline" id="compareBtn"><i class="fa-solid fa-code-compare"></i> Compare
+                    Selected</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+
+            <!-- Dashboard View (Shown by default or when an RFP is selected) -->
+            <section class="dashboard-panel glass-panel" id="dashboardPanel">
+                <div class="doc-info-header">
+                    <h2>Document Overview</h2>
+                    <span class="badge" id="docDomainBadge">AI & Tech</span>
+                </div>
+                <div class="doc-metadata">
+                    <div class="meta-card">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <h4>Name</h4>
+                        <p id="metaName">--</p>
+                    </div>
+                    <div class="meta-card">
+                        <i class="fa-solid fa-calendar-alt"></i>
+                        <h4>Date Received</h4>
+                        <p id="metaDate">--</p>
+                    </div>
+                    <div class="meta-card">
+                        <i class="fa-solid fa-clock"></i>
+                        <h4>Time</h4>
+                        <p id="metaTime">--</p>
+                    </div>
+                    <div class="meta-card">
+                        <i class="fa-solid fa-building"></i>
+                        <h4>Domain</h4>
+                        <p id="metaDomain">--</p>
+                    </div>
+                </div>
+                <button class="btn btn-glow mt-20" id="startChatBtn">Ask Questions about this Document</button>
+            </section>
+
+            <!-- Chat Area (Shown after clicking "Ask Questions") -->
+            <section class="chat-area glass-panel hidden" id="chatArea">
+                <header class="chat-header">
+                    <h2>Pipeline Assistant</h2>
+                    <div class="status-indicator">
+                        <span class="dot online"></span>
+                        <span>Ready</span>
+                    </div>
+                </header>
+
+                <div class="messages-container" id="messagesContainer">
+                    <div class="message system-msg">
+                        <div class="msg-icon"><i class="fa-solid fa-robot"></i></div>
+                        <div class="msg-content">
+                            Hello! I am the RFP Intelligence Assistant running on Ollama 3. Select a document to start
+                            asking questions or comparing.
+                        </div>
+                    </div>
+                    <!-- Dynamic messages go here -->
+                </div>
+
+                <div class="input-area">
+                    <div class="chat-actions">
+                        <button class="btn-icon" id="clearHistoryBtn" title="Clear Chat Mode"><i
+                                class="fa-solid fa-trash"></i></button>
+                        <button class="btn-icon" id="saveHistoryBtn" title="Save Chat History"><i
+                                class="fa-solid fa-download"></i></button>
+                    </div>
+                    <form id="chatForm" class="chat-form">
+                        <input type="text" id="questionInput"
+                            placeholder="Ask about approach, timeline, staff, reporting..." autocomplete="off" required>
+                        <button type="submit" class="btn-send"><i class="fa-solid fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+
+</html>
