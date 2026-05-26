@@ -85,9 +85,10 @@ _TOPIC_KEYWORDS = {
     "timeline":   ["timeline", "schedule", "milestone", "deadline", "phase", "duration", "delivery", "completion", "when"],
     "budget":     ["budget", "cost", "price", "pricing", "fee", "funding", "financial", "how much", "expenditure"],
     "staffing":   ["staff", "personnel", "team", "employee", "workforce", "hiring", "retention", "training", "who"],
-    "compliance": ["compliance", "regulation", "regulatory", "legal", "license", "certification", "audit", "standard"],
+    "compliance": ["compliance", "regulation", "regulatory", "legal", "license", "certification", "audit", "standard", "bid", "bidding", "bidder"],
+    "legal":      ["terms", "conditions", "contract", "clause", "agreement", "bid", "bidding", "bidder", "tender", "proposal", "deviation", "eligibility", "disqualification", "penalty", "dispute", "arbitration", "indemnity", "warranty", "liability"],
     "technology": ["technology", "software", "hardware", "system", "platform", "infrastructure", "integration", "emr"],
-    "scope":      ["scope", "objective", "goal", "deliverable", "requirement", "specification", "what"],
+    "scope":      ["scope", "objective", "goal", "deliverable", "requirement", "specification"],
     "reporting":  ["report", "reporting", "metric", "kpi", "dashboard", "tracking", "monitoring", "roi"],
     "transition": ["transition", "implementation", "onboarding", "migration", "handoff", "deployment"],
     "healthcare": ["health", "medical", "clinical", "patient", "hospital", "physician", "nurse", "hipaa"],
@@ -160,7 +161,7 @@ def _detect_query_topic(question: str) -> str:
 
 # ── Retrieval ────────────────────────────────────────────────────────────────
 
-def query_pinecone(question: str, top_k: int = 10, topic_filter: str = "") -> list:
+def query_pinecone(question: str, top_k: int = 15, topic_filter: str = "") -> list:
     """
     Query Pinecone with optional metadata topic filter.
     Returns list of enriched chunk dicts.
@@ -188,7 +189,7 @@ def query_pinecone(question: str, top_k: int = 10, topic_filter: str = "") -> li
         matches = results.get("matches", [])
 
         # Filter by strict minimum similarity score
-        MIN_SCORE = 0.45
+        MIN_SCORE = 0.35
         filtered = [m for m in matches if m.get("score", 0) >= MIN_SCORE]
         if len(matches) > len(filtered):
             print(f"[Pinecone] Score filter: kept {len(filtered)}/{len(matches)} (threshold={MIN_SCORE})")
@@ -300,6 +301,29 @@ RULES (NEVER BREAK THESE):
 7. Keep answers concise. Do not pad with generic language."""
 
 
+def _clean_context_for_display(context: str) -> str:
+    """Strip internal chunk metadata headers so raw markup never leaks to users."""
+    # Remove lines like [Chunk 1 | Source: ... | Section: ... | Topic: ...]
+    cleaned = re.sub(r"\[Chunk\s*\d+[^\]]*\]\n?", "", context)
+    # Collapse excess whitespace
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+def get_llm_status() -> dict:
+    """Report which LLM backend is available."""
+    if OLLAMA_AVAILABLE:
+        try:
+            client = ollama.Client(host=OLLAMA_HOST)
+            client.list()  # quick connectivity check
+            return {"available": True, "backend": "ollama", "model": OLLAMA_MODEL}
+        except Exception:
+            pass
+    if client_openai is not None:
+        return {"available": True, "backend": "openai", "model": "gpt-3.5-turbo"}
+    return {"available": False, "backend": "mock", "model": "none"}
+
+
 def _build_grounded_prompt(question: str, context: str) -> str:
     """Build a strict grounded prompt for the LLM."""
     return f"""{GROUNDED_SYSTEM_PROMPT}
@@ -355,11 +379,13 @@ def _ask_openai(prompt: str) -> Optional[str]:
 
 def generate_mock_answer(question: str, context: str) -> str:
     """Generate a context-grounded mock answer when no LLM is available."""
-    if not context.strip():
+    # Strip internal chunk headers so users never see raw metadata
+    clean = _clean_context_for_display(context)
+    if not clean.strip():
         return NOT_FOUND_RESPONSE
 
-    # Extract the most relevant sentences from context
-    sentences = [s.strip() for s in context.split(".") if len(s.strip()) > 20][:4]
+    # Extract the most relevant sentences from the cleaned context
+    sentences = [s.strip() for s in clean.split(".") if len(s.strip()) > 20][:4]
     if not sentences:
         return NOT_FOUND_RESPONSE
 
@@ -367,13 +393,15 @@ def generate_mock_answer(question: str, context: str) -> str:
     return f"Based on the document context: {context_summary}"
 
 
-def generate_answer(question: str) -> str:
+def generate_answer(question: str) -> dict:
     """
     Full RAG pipeline:
     1. Detect question topic
     2. Retrieve chunks (with topic filter)
     3. Compress context (deduplicate, re-rank, budget, format)
     4. Generate grounded answer (Ollama > OpenAI > Mock)
+
+    Returns dict: {"answer": str, "llm_used": str}
     """
     # Step 1: Understand the query
     topic = _detect_query_topic(question)
@@ -381,12 +409,12 @@ def generate_answer(question: str) -> str:
         print(f"[QA] Detected topic: '{topic}'")
 
     # Step 2: Retrieve relevant chunks
-    context_chunks = query_pinecone(question, top_k=10, topic_filter=topic)
+    context_chunks = query_pinecone(question, top_k=15, topic_filter=topic)
 
     # If topic filter returned nothing, retry without filter
     if not context_chunks and topic:
         print(f"[QA] No results with topic filter '{topic}', retrying without filter")
-        context_chunks = query_pinecone(question, top_k=10, topic_filter="")
+        context_chunks = query_pinecone(question, top_k=15, topic_filter="")
 
     if not context_chunks:
         context_chunks = local_chunks_fallback(question, top_k=10, topic_filter=topic)
@@ -395,7 +423,7 @@ def generate_answer(question: str) -> str:
         context_chunks = local_chunks_fallback(question, top_k=10, topic_filter="")
 
     if not context_chunks:
-        return NOT_FOUND_RESPONSE
+        return {"answer": NOT_FOUND_RESPONSE, "llm_used": "none"}
 
     print(f"[QA] Retrieved {len(context_chunks)} chunks")
 
@@ -408,7 +436,7 @@ def generate_answer(question: str) -> str:
     )
 
     if not compressed_context.strip():
-        return NOT_FOUND_RESPONSE
+        return {"answer": NOT_FOUND_RESPONSE, "llm_used": "none"}
 
     # Step 4: Build grounded prompt and generate answer
     prompt = _build_grounded_prompt(question, compressed_context)
@@ -417,16 +445,16 @@ def generate_answer(question: str) -> str:
     if OLLAMA_AVAILABLE:
         answer = _ask_ollama(prompt)
         if answer:
-            return answer
+            return {"answer": answer, "llm_used": "ollama"}
 
     # Fallback to OpenAI
     if client_openai is not None:
         answer = _ask_openai(prompt)
         if answer:
-            return answer
+            return {"answer": answer, "llm_used": "openai"}
 
-    # Final fallback: mock answer
-    return generate_mock_answer(question, compressed_context)
+    # Final fallback: mock answer (with cleaned context)
+    return {"answer": generate_mock_answer(question, compressed_context), "llm_used": "mock"}
 
 
 # ── DocX and Pipeline (kept for backward compat) ─────────────────────────────
@@ -488,7 +516,8 @@ def run_qa_pipeline(question_file=None, output_path=None):
 
     for i, question in enumerate(questions, 1):
         print(f"[QA] ({i}/{len(questions)}) Generating answer...")
-        answer = generate_answer(question)
+        result = generate_answer(question)
+        answer = result["answer"] if isinstance(result, dict) else result
         write_to_docx(doc, question, answer, txt_path=txt_output)
 
     if DOCX_AVAILABLE and doc is not None:
@@ -498,4 +527,4 @@ def run_qa_pipeline(question_file=None, output_path=None):
         print(f"\n[QA] [OK] All answers saved to '{txt_output}'")
 
 
-__all__ = ["run_qa_pipeline", "generate_answer"]
+__all__ = ["run_qa_pipeline", "generate_answer", "get_llm_status"]

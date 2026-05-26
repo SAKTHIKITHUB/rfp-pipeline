@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from Agents.loader_agent import run_loader_agent_for_folder, run_loader_agent_for_file
-from Agents.qa_agent import generate_answer
+from Agents.qa_agent import generate_answer, get_llm_status
 from Agents.email_agent import (
     start_polling_thread,
     process_unread_emails,
@@ -140,16 +140,24 @@ async def email_status():
 async def email_check_now():
     """Trigger an immediate email check (runs in background thread)."""
     def _check():
-        ingested = process_unread_emails()
-        if ingested:
-            _broadcast_sse("email_check_complete", {
-                "new_documents": ingested,
-                "count": len(ingested),
-            })
-        else:
+        try:
+            ingested = process_unread_emails()
+            if ingested:
+                _broadcast_sse("email_check_complete", {
+                    "new_documents": ingested,
+                    "count": len(ingested),
+                })
+            else:
+                _broadcast_sse("email_check_complete", {
+                    "new_documents": [],
+                    "count": 0,
+                })
+        except Exception as e:
+            print(f"[Email Check] Error: {e}")
             _broadcast_sse("email_check_complete", {
                 "new_documents": [],
                 "count": 0,
+                "error": str(e),
             })
 
     thread = threading.Thread(target=_check, daemon=True)
@@ -230,10 +238,31 @@ async def ask_question(req: QuestionRequest):
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     try:
-        answer = generate_answer(req.question)
-        return {"question": req.question, "answer": answer}
+        result = generate_answer(req.question)
+        # generate_answer now returns {"answer": str, "llm_used": str}
+        if isinstance(result, dict):
+            return {"question": req.question, "answer": result["answer"], "llm_used": result.get("llm_used", "unknown")}
+        else:
+            # Backward compat: if it returns a plain string
+            return {"question": req.question, "answer": result, "llm_used": "unknown"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generating answer: {str(e)}")
+
+
+@app.get("/api/health")
+async def health_check():
+    """Return system health: LLM, Pinecone, and email status."""
+    llm = get_llm_status()
+    email = get_email_status()
+    return {
+        "status": "ok",
+        "llm": llm,
+        "email": {
+            "connected": email.get("connected", False),
+            "polling": email.get("polling", False),
+        },
+        "timestamp": datetime.now().isoformat(),
+    }
 
 @app.get("/api/documents")
 async def list_documents():

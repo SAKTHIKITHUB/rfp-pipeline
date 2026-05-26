@@ -35,10 +35,13 @@ document.addEventListener("DOMContentLoaded", () => {
     let activeDoc = null;
     let selectedDocs = new Set();
     let notifTimeout = null;
+    let checkEmailTimeout = null;
+    let llmStatus = { available: true, backend: "unknown" };
 
     // ── Initialize ──────────────────────────────────────────────────────────
     fetchDocuments();
     fetchEmailStatus();
+    fetchHealthStatus();
     connectSSE();
 
     // Poll email status every 30s as a fallback
@@ -85,10 +88,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 break;
 
             case "email_check_complete":
+                if (checkEmailTimeout) {
+                    clearTimeout(checkEmailTimeout);
+                    checkEmailTimeout = null;
+                }
                 checkEmailBtn.disabled = false;
                 checkEmailBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Check Now';
-                if (data.count > 0) {
+                if (data.error) {
+                    showUploadStatus(`⚠️ Email check error: ${data.error}`, "error");
+                } else if (data.count > 0) {
                     showUploadStatus(`📧 Found ${data.count} new document(s) from email.`, "success");
+                } else {
+                    showUploadStatus(`📧 No new PDF attachments found in email.`, "success");
                 }
                 fetchEmailStatus();
                 break;
@@ -146,15 +157,49 @@ document.addEventListener("DOMContentLoaded", () => {
     checkEmailBtn.addEventListener("click", async () => {
         checkEmailBtn.disabled = true;
         checkEmailBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking...';
-        try {
-            await fetch(`${API_BASE}/email/check`, { method: "POST" });
-            // Response will come through SSE
-        } catch (err) {
+
+        // Auto-reset after 30s if no SSE response comes back
+        if (checkEmailTimeout) clearTimeout(checkEmailTimeout);
+        checkEmailTimeout = setTimeout(() => {
             checkEmailBtn.disabled = false;
             checkEmailBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Check Now';
-            showUploadStatus("Failed to trigger email check.", "error");
+            showUploadStatus("Email check timed out — try again.", "error");
+            checkEmailTimeout = null;
+        }, 30000);
+
+        try {
+            const resp = await fetch(`${API_BASE}/email/check`, { method: "POST" });
+            if (!resp.ok) {
+                throw new Error(`Server returned ${resp.status}`);
+            }
+            // Response will come through SSE
+        } catch (err) {
+            if (checkEmailTimeout) {
+                clearTimeout(checkEmailTimeout);
+                checkEmailTimeout = null;
+            }
+            checkEmailBtn.disabled = false;
+            checkEmailBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Check Now';
+            showUploadStatus(`Failed to trigger email check: ${err.message || 'Backend unreachable'}`, "error");
         }
     });
+
+    // ── Health Status ───────────────────────────────────────────────────────
+    async function fetchHealthStatus() {
+        try {
+            const response = await fetch(`${API_BASE}/health`);
+            if (response.ok) {
+                const health = await response.json();
+                llmStatus = health.llm || { available: false, backend: "mock" };
+                if (!llmStatus.available) {
+                    showUploadStatus("⚠️ LLM offline — answers will use basic fallback. Start Ollama for full quality.", "error");
+                }
+            }
+        } catch (err) {
+            setStatus("offline", "Backend Offline");
+            showUploadStatus("❌ Backend server is not running. Start it with: uvicorn app:app", "error");
+        }
+    }
 
     // ── File Upload Logic ───────────────────────────────────────────────────
     uploadBox.addEventListener("click", () => fileInput.click());
@@ -384,7 +429,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await response.json();
             
             if (response.ok) {
-                appendMessage(data.answer, "bot");
+                let answerText = data.answer;
+                // Show LLM warning if using mock fallback
+                if (data.llm_used === "mock") {
+                    answerText = "⚠️ *LLM offline — basic fallback answer:*\n\n" + answerText;
+                }
+                appendMessage(answerText, "bot");
             } else {
                 appendMessage(data.detail || "Failed to get answer.", "bot");
             }

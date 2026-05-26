@@ -158,6 +158,20 @@ def process_unread_emails() -> list:
                     subject = decode_mime_words(msg.get("Subject"))
                     from_ = decode_mime_words(msg.get("From"))
 
+                    # Quick scan: does this email have any PDF attachments?
+                    has_pdf = False
+                    for part in msg.walk():
+                        fname = part.get_filename()
+                        if fname:
+                            fname = decode_mime_words(fname)
+                        if fname and fname.lower().endswith(".pdf"):
+                            has_pdf = True
+                            break
+
+                    if not has_pdf:
+                        # Skip non-PDF emails silently to reduce noise
+                        continue
+
                     print(f"[Email Agent] Processing email from: {from_} - Subject: {subject}")
 
                     # Check all parts of the email for attachments
